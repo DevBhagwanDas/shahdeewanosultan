@@ -142,11 +142,18 @@ export default function AudioPage() {
           </div>
         ) : (
           <div className="grid md:grid-cols-2 gap-6">
-            {filteredAudio.map((audio) => (
+            {filteredAudio.map((audio) => {
+              const bgColor = 
+                audio.category === 'hamd' ? 'bg-green-500' :
+                audio.category === 'naat' ? 'bg-blue-500' :
+                audio.category === 'dua' ? 'bg-purple-500' :
+                'bg-gray-500';
+              
+              return (
               <Card key={audio.id} className="hover:shadow-xl transition-shadow">
                 <CardContent className="p-6">
                   <div className="flex items-start space-x-4">
-                    <div className={`w-16 h-16 rounded-lg flex items-center justify-center flex-shrink-0 ${\n                      audio.category === 'hamd' ? 'bg-green-500' :\n                      audio.category === 'naat' ? 'bg-blue-500' :\n                      audio.category === 'dua' ? 'bg-purple-500' :\n                      'bg-gray-500'\n                    }`}>
+                    <div className={`w-16 h-16 rounded-lg flex items-center justify-center flex-shrink-0 ${bgColor}`}>
                       <Music className="h-8 w-8 text-white" />
                     </div>
                     <div className="flex-1">
