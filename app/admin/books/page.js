@@ -1,18 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Trash2, Download, Upload } from 'lucide-react';
+import { Plus, Trash2, Download, Upload, FileText, Loader2, CheckCircle } from 'lucide-react';
 
 export default function BooksManagement() {
   const [books, setBooks] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState({ en: false, ur: false, sd: false });
+  const [uploadStatus, setUploadStatus] = useState({ en: '', ur: '', sd: '' });
+  const fileInputRefs = { en: useRef(null), ur: useRef(null), sd: useRef(null) };
+  
   const [formData, setFormData] = useState({
     titleEn: '',
     titleUr: '',
@@ -40,19 +44,58 @@ export default function BooksManagement() {
     }
   };
 
+  const handleFileUpload = async (lang) => {
+    const file = fileInputRefs[lang].current?.files?.[0];
+    if (!file) return;
+
+    if (file.type !== 'application/pdf') {
+      alert('Please select a PDF file');
+      return;
+    }
+
+    setUploading(prev => ({ ...prev, [lang]: true }));
+    setUploadStatus(prev => ({ ...prev, [lang]: '' }));
+
+    const formDataUpload = new FormData();
+    formDataUpload.append('file', file);
+    formDataUpload.append('type', 'books');
+
+    try {
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formDataUpload,
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        const langKey = lang.charAt(0).toUpperCase() + lang.slice(1);
+        setFormData(prev => ({ ...prev, [`pdfUrl${langKey}`]: result.url }));
+        setUploadStatus(prev => ({ ...prev, [lang]: `✓ ${file.name} uploaded` }));
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error) {
+      alert(`Upload failed: ${error.message}`);
+      setUploadStatus(prev => ({ ...prev, [lang]: 'Upload failed' }));
+    } finally {
+      setUploading(prev => ({ ...prev, [lang]: false }));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      // Create book entries for each language
       const languages = ['en', 'ur', 'sd'];
       
       for (const lang of languages) {
+        const langKey = lang.charAt(0).toUpperCase() + lang.slice(1);
         const bookData = {
-          title: formData[`title${lang.charAt(0).toUpperCase() + lang.slice(1)}`],
-          description: formData[`description${lang.charAt(0).toUpperCase() + lang.slice(1)}`],
-          pdfUrl: formData[`pdfUrl${lang.charAt(0).toUpperCase() + lang.slice(1)}`],
+          title: formData[`title${langKey}`],
+          description: formData[`description${langKey}`],
+          pdfUrl: formData[`pdfUrl${langKey}`],
           category: formData.category,
           language: lang,
         };
@@ -67,17 +110,12 @@ export default function BooksManagement() {
       alert('Book added successfully in all languages!');
       setShowForm(false);
       setFormData({
-        titleEn: '',
-        titleUr: '',
-        titleSd: '',
-        descriptionEn: '',
-        descriptionUr: '',
-        descriptionSd: '',
-        pdfUrlEn: '',
-        pdfUrlUr: '',
-        pdfUrlSd: '',
+        titleEn: '', titleUr: '', titleSd: '',
+        descriptionEn: '', descriptionUr: '', descriptionSd: '',
+        pdfUrlEn: '', pdfUrlUr: '', pdfUrlSd: '',
         category: 'spiritual',
       });
+      setUploadStatus({ en: '', ur: '', sd: '' });
       fetchBooks();
     } catch (error) {
       alert('Failed to add book');
@@ -90,9 +128,7 @@ export default function BooksManagement() {
     if (!confirm('Are you sure you want to delete this book?')) return;
 
     try {
-      await fetch(`/api/books?id=${bookId}`, {
-        method: 'DELETE',
-      });
+      await fetch(`/api/books?id=${bookId}`, { method: 'DELETE' });
       alert('Book deleted successfully');
       fetchBooks();
     } catch (error) {
@@ -100,24 +136,68 @@ export default function BooksManagement() {
     }
   };
 
+  const renderFileUpload = (lang, label) => {
+    const langKey = lang.charAt(0).toUpperCase() + lang.slice(1);
+    return (
+      <div className="space-y-2">
+        <Label>PDF File ({label})</Label>
+        <div className="flex items-center space-x-3">
+          <input
+            type="file"
+            ref={fileInputRefs[lang]}
+            accept=".pdf,application/pdf"
+            className="hidden"
+            onChange={() => handleFileUpload(lang)}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => fileInputRefs[lang].current?.click()}
+            disabled={uploading[lang]}
+            className="flex-1"
+          >
+            {uploading[lang] ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</>
+            ) : (
+              <><Upload className="mr-2 h-4 w-4" /> Choose PDF</>
+            )}
+          </Button>
+        </div>
+        {uploadStatus[lang] && (
+          <p className={`text-sm ${uploadStatus[lang].includes('✓') ? 'text-green-600' : 'text-red-600'}`}>
+            {uploadStatus[lang]}
+          </p>
+        )}
+        {formData[`pdfUrl${langKey}`] && (
+          <div className="flex items-center space-x-2 text-sm text-emerald-600">
+            <CheckCircle className="h-4 w-4" />
+            <span>PDF uploaded: {formData[`pdfUrl${langKey}`]}</span>
+          </div>
+        )}
+        <div className="text-xs text-gray-500">Or enter URL manually:</div>
+        <Input
+          value={formData[`pdfUrl${langKey}`]}
+          onChange={(e) => setFormData({ ...formData, [`pdfUrl${langKey}`]: e.target.value })}
+          placeholder="https://example.com/book.pdf"
+          type="url"
+        />
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Books Management</h1>
-          <p className="text-gray-600 mt-2">Manage books and PDF documents</p>
+          <p className="text-gray-600 mt-2">Upload and manage books & PDF documents</p>
         </div>
-        <Button
-          onClick={() => setShowForm(!showForm)}
-          className="bg-emerald-600 hover:bg-emerald-700"
-        >
+        <Button onClick={() => setShowForm(!showForm)} className="bg-emerald-600 hover:bg-emerald-700">
           <Plus className="mr-2 h-4 w-4" />
           Add New Book
         </Button>
       </div>
 
-      {/* Add Book Form */}
       {showForm && (
         <Card>
           <CardHeader>
@@ -151,16 +231,7 @@ export default function BooksManagement() {
                       rows={4}
                     />
                   </div>
-                  <div>
-                    <Label>PDF URL (English)</Label>
-                    <Input
-                      value={formData.pdfUrlEn}
-                      onChange={(e) => setFormData({ ...formData, pdfUrlEn: e.target.value })}
-                      placeholder="https://example.com/book-en.pdf"
-                      type="url"
-                    />
-                    <p className="text-xs text-gray-500 mt-1">Upload PDF to a file hosting service and paste the URL here</p>
-                  </div>
+                  {renderFileUpload('en', 'English')}
                 </TabsContent>
 
                 <TabsContent value="ur" className="space-y-4">
@@ -184,15 +255,7 @@ export default function BooksManagement() {
                       rows={4}
                     />
                   </div>
-                  <div>
-                    <Label>PDF URL (Urdu)</Label>
-                    <Input
-                      value={formData.pdfUrlUr}
-                      onChange={(e) => setFormData({ ...formData, pdfUrlUr: e.target.value })}
-                      placeholder="https://example.com/book-ur.pdf"
-                      type="url"
-                    />
-                  </div>
+                  {renderFileUpload('ur', 'Urdu')}
                 </TabsContent>
 
                 <TabsContent value="sd" className="space-y-4">
@@ -216,15 +279,7 @@ export default function BooksManagement() {
                       rows={4}
                     />
                   </div>
-                  <div>
-                    <Label>PDF URL (Sindhi)</Label>
-                    <Input
-                      value={formData.pdfUrlSd}
-                      onChange={(e) => setFormData({ ...formData, pdfUrlSd: e.target.value })}
-                      placeholder="https://example.com/book-sd.pdf"
-                      type="url"
-                    />
-                  </div>
+                  {renderFileUpload('sd', 'Sindhi')}
                 </TabsContent>
               </Tabs>
 
@@ -256,7 +311,6 @@ export default function BooksManagement() {
         </Card>
       )}
 
-      {/* Books List */}
       <Card>
         <CardHeader>
           <CardTitle>All Books ({books.length})</CardTitle>
@@ -264,7 +318,7 @@ export default function BooksManagement() {
         <CardContent>
           {books.length === 0 ? (
             <div className="text-center py-12">
-              <Upload className="mx-auto h-12 w-12 text-gray-400" />
+              <FileText className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-4 text-lg font-semibold text-gray-900">No books yet</h3>
               <p className="mt-2 text-gray-600">Get started by adding your first book</p>
             </div>
@@ -275,16 +329,21 @@ export default function BooksManagement() {
                   key={book.id}
                   className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:shadow-md transition-shadow"
                 >
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-gray-900">{book.title}</h3>
-                    <p className="text-sm text-gray-600 mt-1">{book.description}</p>
-                    <div className="flex items-center space-x-4 mt-2">
-                      <span className="text-xs bg-emerald-100 text-emerald-800 px-2 py-1 rounded">
-                        {book.category}
-                      </span>
-                      <span className="text-xs text-gray-500">
-                        {new Date(book.createdAt).toLocaleDateString()}
-                      </span>
+                  <div className="flex items-start space-x-4 flex-1">
+                    <div className="bg-gradient-to-br from-emerald-600 to-teal-600 w-12 h-14 rounded flex items-center justify-center flex-shrink-0">
+                      <FileText className="h-6 w-6 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-gray-900">{book.title}</h3>
+                      <p className="text-sm text-gray-600 mt-1 line-clamp-2">{book.description}</p>
+                      <div className="flex items-center space-x-4 mt-2">
+                        <span className="text-xs bg-emerald-100 text-emerald-800 px-2 py-1 rounded">
+                          {book.category}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          {new Date(book.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center space-x-2">
