@@ -382,22 +382,31 @@ class BackendTester:
         for test_name, endpoint, params in endpoints:
             success, response_data, status_code = self.make_request("GET", endpoint, params=params)
             
-            # Extract the collection name from endpoint
-            collection_name = endpoint.strip('/').split('/')[-1]
+            # Map endpoint to expected response key
+            endpoint_key_map = {
+                "/audio": "audioFiles",
+                "/videos": "videos", 
+                "/events": "events",
+                "/news": "news",
+                "/gallery": "gallery",
+                "/poetry": "poetry"
+            }
             
-            if success and collection_name in response_data:
-                count = len(response_data[collection_name])
+            expected_key = endpoint_key_map.get(endpoint, endpoint.strip('/').split('/')[-1])
+            
+            if success and expected_key in response_data:
+                count = len(response_data[expected_key])
                 self.log_result(
                     test_name, 
                     True, 
-                    f"Retrieved {collection_name} list with {count} items",
+                    f"Retrieved {expected_key} list with {count} items",
                     {"count": count}
                 )
             else:
                 self.log_result(
                     test_name, 
                     False, 
-                    f"Failed to get {collection_name}: {response_data}",
+                    f"Failed to get {expected_key}: {response_data}",
                     response_data
                 )
     
