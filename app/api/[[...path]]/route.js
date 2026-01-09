@@ -41,6 +41,22 @@ export async function GET(request, { params }) {
     const path = params.path ? params.path.join('/') : '';
     const { searchParams } = new URL(request.url);
 
+    // Get dashboard stats
+    if (path === 'stats') {
+      const stats = {
+        saints: await db.collection('saints').countDocuments({ language: 'en' }),
+        books: await db.collection('books').countDocuments({ language: 'en' }),
+        audio: await db.collection('audio').countDocuments({ language: 'en' }),
+        videos: await db.collection('videos').countDocuments({}),
+        events: await db.collection('events').countDocuments({ language: 'en' }),
+        gallery: await db.collection('gallery').countDocuments({}),
+        news: await db.collection('news').countDocuments({ language: 'en' }),
+        slider: await db.collection('slider').countDocuments({}),
+        poetry: await db.collection('poetry').countDocuments({ language: 'en' }),
+      };
+      return NextResponse.json({ stats }, { headers: corsHeaders() });
+    }
+
     // Get slider images
     if (path === 'slider') {
       const slides = await db.collection('slider').find({}).sort({ order: 1 }).toArray();
