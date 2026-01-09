@@ -1,18 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Trash2, Music } from 'lucide-react';
+import { Plus, Trash2, Music, Upload, Loader2, CheckCircle, Play } from 'lucide-react';
 
 export default function AudioManagement() {
   const [audioFiles, setAudioFiles] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('');
+  const fileInputRef = useRef(null);
+  
   const [formData, setFormData] = useState({
     titleEn: '',
     titleUr: '',
@@ -21,6 +25,7 @@ export default function AudioManagement() {
     descriptionUr: '',
     descriptionSd: '',
     audioUrl: '',
+    artist: '',
     category: 'hamd',
   });
 
@@ -38,6 +43,45 @@ export default function AudioManagement() {
     }
   };
 
+  const handleFileUpload = async () => {
+    const file = fileInputRef.current?.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg'];
+    if (!allowedTypes.includes(file.type)) {
+      alert('Please select an audio file (MP3, WAV, OGG)');
+      return;
+    }
+
+    setUploading(true);
+    setUploadStatus('');
+
+    const formDataUpload = new FormData();
+    formDataUpload.append('file', file);
+    formDataUpload.append('type', 'audio');
+
+    try {
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formDataUpload,
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setFormData(prev => ({ ...prev, audioUrl: result.url }));
+        setUploadStatus(`✓ ${file.name} uploaded successfully`);
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error) {
+      alert(`Upload failed: ${error.message}`);
+      setUploadStatus('Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -50,6 +94,7 @@ export default function AudioManagement() {
           title: formData[`title${langKey}`],
           description: formData[`description${langKey}`],
           audioUrl: formData.audioUrl,
+          artist: formData.artist,
           category: formData.category,
           language: lang,
         };
@@ -62,15 +107,11 @@ export default function AudioManagement() {
       alert('Audio added successfully in all languages!');
       setShowForm(false);
       setFormData({
-        titleEn: '',
-        titleUr: '',
-        titleSd: '',
-        descriptionEn: '',
-        descriptionUr: '',
-        descriptionSd: '',
-        audioUrl: '',
-        category: 'hamd',
+        titleEn: '', titleUr: '', titleSd: '',
+        descriptionEn: '', descriptionUr: '', descriptionSd: '',
+        audioUrl: '', artist: '', category: 'hamd',
       });
+      setUploadStatus('');
       fetchAudio();
     } catch (error) {
       alert('Failed to add audio');
@@ -95,7 +136,7 @@ export default function AudioManagement() {
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Audio Management</h1>
-          <p className="text-gray-600 mt-2">Manage audio files (Hamd, Naat, Dua)</p>
+          <p className="text-gray-600 mt-2">Upload and manage audio files (Hamd, Naat, Dua)</p>
         </div>
         <Button onClick={() => setShowForm(!showForm)} className="bg-emerald-600 hover:bg-emerald-700">
           <Plus className="mr-2 h-4 w-4" />
@@ -110,15 +151,29 @@ export default function AudioManagement() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <Label>Category</Label>
-                <select value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md">
-                  <option value="hamd">Hamd</option>
-                  <option value="naat">Naat</option>
-                  <option value="dua">Dua</option>
-                  <option value="qawwali">Qawwali</option>
-                  <option value="other">Other</option>
-                </select>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <Label>Category</Label>
+                  <select 
+                    value={formData.category} 
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })} 
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                  >
+                    <option value="hamd">Hamd</option>
+                    <option value="naat">Naat</option>
+                    <option value="dua">Dua</option>
+                    <option value="qawwali">Qawwali</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <Label>Artist/Reciter</Label>
+                  <Input 
+                    value={formData.artist} 
+                    onChange={(e) => setFormData({ ...formData, artist: e.target.value })} 
+                    placeholder="Enter artist name"
+                  />
+                </div>
               </div>
 
               <Tabs defaultValue="en" className="w-full">
@@ -159,14 +214,58 @@ export default function AudioManagement() {
                 </TabsContent>
               </Tabs>
 
-              <div>
-                <Label>Audio URL</Label>
-                <Input value={formData.audioUrl} onChange={(e) => setFormData({ ...formData, audioUrl: e.target.value })} placeholder="https://example.com/audio.mp3" type="url" required />
-                <p className="text-xs text-gray-500 mt-1">Upload MP3 to a hosting service and paste URL here</p>
+              {/* Audio Upload Section */}
+              <div className="space-y-3">
+                <Label>Audio File</Label>
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    accept="audio/*,.mp3,.wav,.ogg"
+                    className="hidden"
+                    onChange={handleFileUpload}
+                  />
+                  <Music className="mx-auto h-12 w-12 text-gray-400 mb-3" />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading}
+                    className="mb-2"
+                  >
+                    {uploading ? (
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</>
+                    ) : (
+                      <><Upload className="mr-2 h-4 w-4" /> Choose Audio File</>
+                    )}
+                  </Button>
+                  <p className="text-xs text-gray-500">Supports MP3, WAV, OGG formats</p>
+                </div>
+                
+                {uploadStatus && (
+                  <p className={`text-sm ${uploadStatus.includes('✓') ? 'text-green-600' : 'text-red-600'}`}>
+                    {uploadStatus}
+                  </p>
+                )}
+                
+                {formData.audioUrl && (
+                  <div className="flex items-center space-x-2 text-sm text-emerald-600">
+                    <CheckCircle className="h-4 w-4" />
+                    <span>Audio uploaded: {formData.audioUrl}</span>
+                  </div>
+                )}
+
+                <div className="text-xs text-gray-500 text-center">Or enter URL manually:</div>
+                <Input 
+                  value={formData.audioUrl} 
+                  onChange={(e) => setFormData({ ...formData, audioUrl: e.target.value })} 
+                  placeholder="https://example.com/audio.mp3" 
+                  type="url"
+                />
               </div>
 
               <div className="flex space-x-3">
-                <Button type="submit" disabled={loading} className="bg-emerald-600 hover:bg-emerald-700">
+                <Button type="submit" disabled={loading || !formData.audioUrl} className="bg-emerald-600 hover:bg-emerald-700">
                   {loading ? 'Adding...' : 'Add Audio'}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -185,28 +284,39 @@ export default function AudioManagement() {
             <div className="text-center py-12">
               <Music className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-4 text-lg font-semibold text-gray-900">No audio files yet</h3>
-              <p className="mt-2 text-gray-600">Get started by adding your first audio</p>
+              <p className="mt-2 text-gray-600">Get started by uploading your first audio</p>
             </div>
           ) : (
             <div className="space-y-4">
               {audioFiles.map((audio) => (
-                <div key={audio.id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:shadow-md transition-shadow">
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <span className={`text-xs px-2 py-1 rounded ${
-                        audio.category === 'hamd' ? 'bg-green-100 text-green-800' :
-                        audio.category === 'naat' ? 'bg-blue-100 text-blue-800' :
-                        audio.category === 'dua' ? 'bg-purple-100 text-purple-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
-                        {audio.category}
-                      </span>
+                <div key={audio.id} className="flex items-start justify-between p-4 border border-gray-200 rounded-lg hover:shadow-md transition-shadow">
+                  <div className="flex items-start space-x-4 flex-1">
+                    <div className={`w-14 h-14 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                      audio.category === 'hamd' ? 'bg-gradient-to-br from-green-500 to-emerald-600' :
+                      audio.category === 'naat' ? 'bg-gradient-to-br from-blue-500 to-indigo-600' :
+                      audio.category === 'dua' ? 'bg-gradient-to-br from-purple-500 to-pink-600' :
+                      'bg-gradient-to-br from-gray-500 to-gray-600'
+                    }`}>
+                      <Music className="h-7 w-7 text-white" />
                     </div>
-                    <h3 className="font-semibold text-gray-900">{audio.title}</h3>
-                    <p className="text-sm text-gray-600 mt-1">{audio.description}</p>
-                    {audio.audioUrl && (
-                      <audio controls className="w-full mt-3" src={audio.audioUrl}></audio>
-                    )}
+                    <div className="flex-1">
+                      <div className="flex items-center space-x-2 mb-1">
+                        <span className={`text-xs px-2 py-1 rounded font-medium ${
+                          audio.category === 'hamd' ? 'bg-green-100 text-green-800' :
+                          audio.category === 'naat' ? 'bg-blue-100 text-blue-800' :
+                          audio.category === 'dua' ? 'bg-purple-100 text-purple-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {audio.category?.toUpperCase()}
+                        </span>
+                      </div>
+                      <h3 className="font-semibold text-gray-900">{audio.title}</h3>
+                      {audio.artist && <p className="text-sm text-gray-500">{audio.artist}</p>}
+                      <p className="text-sm text-gray-600 mt-1">{audio.description}</p>
+                      {audio.audioUrl && (
+                        <audio controls className="w-full mt-3 h-10" src={audio.audioUrl}></audio>
+                      )}
+                    </div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => handleDelete(audio.id)} className="text-red-600 hover:text-red-700 ml-4">
                     <Trash2 className="h-4 w-4" />
