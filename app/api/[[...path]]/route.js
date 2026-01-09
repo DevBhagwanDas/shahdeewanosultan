@@ -279,6 +279,39 @@ export async function POST(request, { params }) {
   }
 }
 
+export async function PUT(request, { params }) {
+  try {
+    const { db } = await connectToDatabase();
+    const path = params.path ? params.path.join('/') : '';
+    const body = await request.json();
+    const { id, ...updateData } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: 'ID required' }, { status: 400, headers: corsHeaders() });
+    }
+
+    const collections = ['slider', 'saints', 'books', 'audio', 'videos', 'events', 'news', 'gallery', 'poetry', 'content'];
+    
+    if (collections.includes(path)) {
+      const result = await db.collection(path).updateOne(
+        { id },
+        { $set: { ...updateData, updatedAt: new Date() } }
+      );
+
+      if (result.matchedCount === 0) {
+        return NextResponse.json({ error: 'Item not found' }, { status: 404, headers: corsHeaders() });
+      }
+
+      return NextResponse.json({ success: true, updated: result.modifiedCount }, { headers: corsHeaders() });
+    }
+
+    return NextResponse.json({ error: 'Route not found' }, { status: 404, headers: corsHeaders() });
+  } catch (error) {
+    console.error('PUT Error:', error);
+    return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders() });
+  }
+}
+
 export async function DELETE(request, { params }) {
   try {
     const { db } = await connectToDatabase();
