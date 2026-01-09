@@ -356,12 +356,7 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus:
-    - "POST /api/auth/login - Admin login"
-    - "GET /api/saints - Fetch saints list"
-    - "POST /api/saints - Create new saint"
-    - "DELETE /api/saints - Delete saint"
-    - "GET /api/stats - Dashboard stats"
+  current_focus: []
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
