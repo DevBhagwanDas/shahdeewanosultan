@@ -32,18 +32,11 @@ export default function AdminDashboard() {
     // Fetch stats from API
     const fetchStats = async () => {
       try {
-        // You can create a stats endpoint or fetch from individual endpoints
-        // For now, showing placeholder data
-        setStats({
-          saints: 6,
-          books: 0,
-          audio: 0,
-          videos: 0,
-          events: 0,
-          gallery: 0,
-          news: 0,
-          slider: 5,
-        });
+        const response = await fetch('/api/stats');
+        const data = await response.json();
+        if (data.stats) {
+          setStats(data.stats);
+        }
       } catch (error) {
         console.error('Failed to fetch stats:', error);
       }
