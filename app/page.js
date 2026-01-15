@@ -179,9 +179,11 @@ export default function Home() {
     { key: 'saints', icon: Users, color: 'bg-emerald-500', href: '/saints' },
     { key: 'books', icon: Book, color: 'bg-blue-500', href: '/books' },
     { key: 'audio', icon: Music, color: 'bg-purple-500', href: '/audio' },
+    { key: 'video', icon: Video, color: 'bg-indigo-500', href: '/videos' },
     { key: 'events', icon: Calendar, color: 'bg-orange-500', href: '/events' },
     { key: 'gallery', icon: ImageIcon, color: 'bg-pink-500', href: '/gallery' },
-    { key: 'donate', icon: Heart, color: 'bg-red-500', href: '#donate' },
+    { key: 'visits', icon: MapPin, color: 'bg-teal-500', href: '/visits' },
+    { key: 'donate', icon: Heart, color: 'bg-red-500', href: '/donate' },
   ];
 
   return (
