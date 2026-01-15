@@ -18,6 +18,7 @@ import {
   Menu,
   X,
   Sliders,
+  Feather,
 } from 'lucide-react';
 
 const menuItems = [
@@ -27,6 +28,7 @@ const menuItems = [
   { name: 'Books', href: '/admin/books', icon: Book },
   { name: 'Audio', href: '/admin/audio', icon: Music },
   { name: 'Videos', href: '/admin/videos', icon: Video },
+  { name: 'Poetry', href: '/admin/poetry', icon: Feather },
   { name: 'Events', href: '/admin/events', icon: Calendar },
   { name: 'Gallery', href: '/admin/gallery', icon: ImageIcon },
   { name: 'News', href: '/admin/news', icon: Newspaper },
