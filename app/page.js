@@ -118,7 +118,7 @@ const translations = {
   },
 };
 
-const sliderImages = [
+const defaultSliderImages = [
   'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHwzfHxpc2xhbWljJTIwYXJjaGl0ZWN0dXJlfGVufDB8fHx8MTc2MDAwOTQ5Mnww&ixlib=rb-4.1.0&q=85',
   'https://images.unsplash.com/photo-1666175146838-78974290e6af?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwxfHxkYXJnYWglMjBzaHJpbmV8ZW58MHx8fHwxNzYwMDA5NTAzfDA&ixlib=rb-4.1.0&q=85',
   'https://images.unsplash.com/photo-1666175146759-ce6a39f991ae?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwzfHxkYXJnYWglMjBzaHJpbmV8ZW58MHx8fHwxNzYwMDA5NTAzfDA&ixlib=rb-4.1.0&q=85',
@@ -131,8 +131,27 @@ export default function Home() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isRTL, setIsRTL] = useState(false);
+  const [sliderImages, setSliderImages] = useState(defaultSliderImages);
 
   const t = translations[language];
+
+  // Fetch slider images from database
+  useEffect(() => {
+    const fetchSlider = async () => {
+      try {
+        const response = await fetch('/api/slider');
+        const data = await response.json();
+        if (data.slides && data.slides.length > 0) {
+          // Use database slides if available
+          setSliderImages(data.slides.map(slide => slide.imageUrl));
+        }
+      } catch (error) {
+        console.error('Failed to fetch slider:', error);
+        // Keep default images on error
+      }
+    };
+    fetchSlider();
+  }, []);
 
   useEffect(() => {
     setIsRTL(language === 'ur' || language === 'sd');
@@ -143,7 +162,7 @@ export default function Home() {
       setCurrentSlide((prev) => (prev + 1) % sliderImages.length);
     }, 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [sliderImages.length]);
 
   const nextSlide = () => {
     setCurrentSlide((prev) => (prev + 1) % sliderImages.length);
