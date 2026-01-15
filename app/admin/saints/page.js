@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Trash2, Users, Edit } from 'lucide-react';
+import { Plus, Trash2, Users, Upload, Loader2, CheckCircle } from 'lucide-react';
 
 const saintsList = [
   { id: 'saint1', nameEn: 'Hazrat Syed Sakhi Shah Deewano', order: 1 },
@@ -22,9 +22,12 @@ export default function SaintsManagement() {
   const [saints, setSaints] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [uploading, setUploading] = useState({ en: false, ur: false, sd: false });
+  const [uploadStatus, setUploadStatus] = useState({ en: '', ur: '', sd: '' });
+  const fileInputRefs = { en: useRef(null), ur: useRef(null), sd: useRef(null) };
+
   const [formData, setFormData] = useState({
-    id: '',
+    saintId: '',
     nameEn: '',
     nameUr: '',
     nameSd: '',
@@ -54,6 +57,45 @@ export default function SaintsManagement() {
     }
   };
 
+  const handleFileUpload = async (lang) => {
+    const file = fileInputRefs[lang].current?.files?.[0];
+    if (!file) return;
+
+    if (file.type !== 'application/pdf') {
+      alert('Please select a PDF file');
+      return;
+    }
+
+    setUploading(prev => ({ ...prev, [lang]: true }));
+    setUploadStatus(prev => ({ ...prev, [lang]: '' }));
+
+    const formDataUpload = new FormData();
+    formDataUpload.append('file', file);
+    formDataUpload.append('type', 'books');
+
+    try {
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formDataUpload,
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        const langKey = lang.charAt(0).toUpperCase() + lang.slice(1);
+        setFormData(prev => ({ ...prev, [`pdfUrl${langKey}`]: result.url }));
+        setUploadStatus(prev => ({ ...prev, [lang]: `✓ ${file.name}` }));
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error) {
+      alert(`Upload failed: ${error.message}`);
+      setUploadStatus(prev => ({ ...prev, [lang]: 'Failed' }));
+    } finally {
+      setUploading(prev => ({ ...prev, [lang]: false }));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -63,11 +105,15 @@ export default function SaintsManagement() {
       for (const lang of languages) {
         const langKey = lang.charAt(0).toUpperCase() + lang.slice(1);
         const saintData = {
-          id: formData.id,
+          saintId: formData.saintId,
           name: formData[`name${langKey}`],
           title: formData[`title${langKey}`],
           content: formData[`content${langKey}`],
           pdfUrl: formData[`pdfUrl${langKey}`],
+          // Store all PDF URLs in each language record for cross-reference
+          pdfUrlEn: formData.pdfUrlEn,
+          pdfUrlUr: formData.pdfUrlUr,
+          pdfUrlSd: formData.pdfUrlSd,
           order: formData.order,
           language: lang,
         };
@@ -79,12 +125,12 @@ export default function SaintsManagement() {
         });
       }
 
-      alert('Saint profile added successfully in all languages!');
+      alert('Saint profile saved successfully in all languages!');
       setShowForm(false);
       resetForm();
       fetchSaints();
     } catch (error) {
-      alert('Failed to add saint profile');
+      alert('Failed to save saint profile');
     } finally {
       setLoading(false);
     }
@@ -92,7 +138,7 @@ export default function SaintsManagement() {
 
   const resetForm = () => {
     setFormData({
-      id: '',
+      saintId: '',
       nameEn: '',
       nameUr: '',
       nameSd: '',
@@ -107,12 +153,13 @@ export default function SaintsManagement() {
       pdfUrlSd: '',
       order: saints.length + 1,
     });
-    setEditingId(null);
+    setUploadStatus({ en: '', ur: '', sd: '' });
   };
 
   const handleDelete = async (saintId) => {
     if (!confirm('Are you sure you want to delete this saint profile?')) return;
     try {
+      // Delete from all languages
       await fetch(`/api/saints?id=${saintId}`, { method: 'DELETE' });
       alert('Saint profile deleted successfully');
       fetchSaints();
@@ -124,11 +171,60 @@ export default function SaintsManagement() {
   const loadPredefinedSaint = (saint) => {
     setFormData({
       ...formData,
-      id: saint.id,
+      saintId: saint.id,
       nameEn: saint.nameEn,
       order: saint.order,
     });
     setShowForm(true);
+  };
+
+  const renderPdfUpload = (lang, label) => {
+    const langKey = lang.charAt(0).toUpperCase() + lang.slice(1);
+    return (
+      <div className="space-y-2">
+        <Label>PDF File ({label})</Label>
+        <div className="flex items-center space-x-2">
+          <input
+            type="file"
+            ref={fileInputRefs[lang]}
+            accept=".pdf,application/pdf"
+            className="hidden"
+            onChange={() => handleFileUpload(lang)}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRefs[lang].current?.click()}
+            disabled={uploading[lang]}
+          >
+            {uploading[lang] ? (
+              <><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Uploading</>
+            ) : (
+              <><Upload className="mr-1 h-3 w-3" /> Upload PDF</>
+            )}
+          </Button>
+          {uploadStatus[lang] && (
+            <span className={`text-xs ${uploadStatus[lang].includes('✓') ? 'text-green-600' : 'text-red-600'}`}>
+              {uploadStatus[lang]}
+            </span>
+          )}
+        </div>
+        {formData[`pdfUrl${langKey}`] && (
+          <div className="flex items-center space-x-1 text-xs text-emerald-600">
+            <CheckCircle className="h-3 w-3" />
+            <span className="truncate">{formData[`pdfUrl${langKey}`]}</span>
+          </div>
+        )}
+        <Input
+          value={formData[`pdfUrl${langKey}`]}
+          onChange={(e) => setFormData({ ...formData, [`pdfUrl${langKey}`]: e.target.value })}
+          placeholder="Or enter PDF URL manually"
+          type="url"
+          className="text-sm"
+        />
+      </div>
+    );
   };
 
   return (
@@ -171,12 +267,24 @@ export default function SaintsManagement() {
 
               <div className="grid md:grid-cols-2 gap-4">
                 <div>
-                  <Label>Saint ID</Label>
-                  <Input value={formData.id} onChange={(e) => setFormData({ ...formData, id: e.target.value })} placeholder="e.g., saint1" required />
+                  <Label>Saint ID <span className="text-red-500">*</span></Label>
+                  <Input 
+                    value={formData.saintId} 
+                    onChange={(e) => setFormData({ ...formData, saintId: e.target.value })} 
+                    placeholder="e.g., saint1, saint2, etc." 
+                    required 
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Use same ID for linking across languages</p>
                 </div>
                 <div>
                   <Label>Display Order</Label>
-                  <Input type="number" value={formData.order} onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) })} min="1" required />
+                  <Input 
+                    type="number" 
+                    value={formData.order} 
+                    onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) })} 
+                    min="1" 
+                    required 
+                  />
                 </div>
               </div>
 
@@ -189,7 +297,7 @@ export default function SaintsManagement() {
 
                 <TabsContent value="en" className="space-y-4">
                   <div>
-                    <Label>Name (English)</Label>
+                    <Label>Name (English) <span className="text-red-500">*</span></Label>
                     <Input value={formData.nameEn} onChange={(e) => setFormData({ ...formData, nameEn: e.target.value })} required />
                   </div>
                   <div>
@@ -198,50 +306,41 @@ export default function SaintsManagement() {
                   </div>
                   <div>
                     <Label>Biography (English)</Label>
-                    <Textarea value={formData.contentEn} onChange={(e) => setFormData({ ...formData, contentEn: e.target.value })} rows={6} />
+                    <Textarea value={formData.contentEn} onChange={(e) => setFormData({ ...formData, contentEn: e.target.value })} rows={6} placeholder="Enter the saint's biography..." />
                   </div>
-                  <div>
-                    <Label>PDF URL (English)</Label>
-                    <Input value={formData.pdfUrlEn} onChange={(e) => setFormData({ ...formData, pdfUrlEn: e.target.value })} type="url" placeholder="https://example.com/saint-bio-en.pdf" />
-                  </div>
+                  {renderPdfUpload('en', 'English')}
                 </TabsContent>
 
                 <TabsContent value="ur" className="space-y-4">
                   <div>
-                    <Label>Name (Urdu)</Label>
+                    <Label>Name (Urdu) <span className="text-red-500">*</span></Label>
                     <Input value={formData.nameUr} onChange={(e) => setFormData({ ...formData, nameUr: e.target.value })} dir="rtl" required />
                   </div>
                   <div>
                     <Label>Title (Urdu)</Label>
-                    <Input value={formData.titleUr} onChange={(e) => setFormData({ ...formData, titleUr: e.target.value })} dir="rtl" />
+                    <Input value={formData.titleUr} onChange={(e) => setFormData({ ...formData, titleUr: e.target.value })} dir="rtl" placeholder="روحانی رہنما" />
                   </div>
                   <div>
                     <Label>Biography (Urdu)</Label>
-                    <Textarea value={formData.contentUr} onChange={(e) => setFormData({ ...formData, contentUr: e.target.value })} dir="rtl" rows={6} />
+                    <Textarea value={formData.contentUr} onChange={(e) => setFormData({ ...formData, contentUr: e.target.value })} dir="rtl" rows={6} placeholder="سوانح حیات درج کریں..." />
                   </div>
-                  <div>
-                    <Label>PDF URL (Urdu)</Label>
-                    <Input value={formData.pdfUrlUr} onChange={(e) => setFormData({ ...formData, pdfUrlUr: e.target.value })} type="url" />
-                  </div>
+                  {renderPdfUpload('ur', 'Urdu')}
                 </TabsContent>
 
                 <TabsContent value="sd" className="space-y-4">
                   <div>
-                    <Label>Name (Sindhi)</Label>
+                    <Label>Name (Sindhi) <span className="text-red-500">*</span></Label>
                     <Input value={formData.nameSd} onChange={(e) => setFormData({ ...formData, nameSd: e.target.value })} dir="rtl" required />
                   </div>
                   <div>
                     <Label>Title (Sindhi)</Label>
-                    <Input value={formData.titleSd} onChange={(e) => setFormData({ ...formData, titleSd: e.target.value })} dir="rtl" />
+                    <Input value={formData.titleSd} onChange={(e) => setFormData({ ...formData, titleSd: e.target.value })} dir="rtl" placeholder="روحاني رهنما" />
                   </div>
                   <div>
                     <Label>Biography (Sindhi)</Label>
-                    <Textarea value={formData.contentSd} onChange={(e) => setFormData({ ...formData, contentSd: e.target.value })} dir="rtl" rows={6} />
+                    <Textarea value={formData.contentSd} onChange={(e) => setFormData({ ...formData, contentSd: e.target.value })} dir="rtl" rows={6} placeholder="سوانح حيات لکو..." />
                   </div>
-                  <div>
-                    <Label>PDF URL (Sindhi)</Label>
-                    <Input value={formData.pdfUrlSd} onChange={(e) => setFormData({ ...formData, pdfUrlSd: e.target.value })} type="url" />
-                  </div>
+                  {renderPdfUpload('sd', 'Sindhi')}
                 </TabsContent>
               </Tabs>
 
@@ -265,28 +364,48 @@ export default function SaintsManagement() {
             <div className="text-center py-12">
               <Users className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-4 text-lg font-semibold text-gray-900">No saint profiles yet</h3>
-              <p className="mt-2 text-gray-600">Get started by adding saint profiles</p>
+              <p className="mt-2 text-gray-600">Get started by adding saint profiles using the predefined saints above</p>
             </div>
           ) : (
             <div className="space-y-4">
-              {saints.map((saint) => (
+              {saints.sort((a, b) => (a.order || 0) - (b.order || 0)).map((saint) => (
                 <div key={saint.id} className="flex items-start justify-between p-4 border border-gray-200 rounded-lg hover:shadow-md transition-shadow">
                   <div className="flex items-start space-x-4 flex-1">
                     <div className="bg-emerald-100 w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0">
-                      <span className="text-emerald-800 font-bold">{saint.order}</span>
+                      <span className="text-emerald-800 font-bold">{saint.order || '?'}</span>
                     </div>
                     <div className="flex-1">
+                      <div className="flex items-center space-x-2 mb-1">
+                        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">{saint.saintId || saint.id}</span>
+                      </div>
                       <h3 className="font-semibold text-gray-900 text-lg">{saint.name}</h3>
                       {saint.title && <p className="text-sm text-emerald-600">{saint.title}</p>}
                       <p className="text-sm text-gray-600 mt-1 line-clamp-2">{saint.content}</p>
-                      {saint.pdfUrl && (
-                        <a href={saint.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 mt-2 inline-block">
-                          View PDF →
-                        </a>
-                      )}
+                      <div className="flex space-x-3 mt-2">
+                        {saint.pdfUrl && (
+                          <a href={saint.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline">
+                            📄 PDF
+                          </a>
+                        )}
+                        {saint.pdfUrlEn && (
+                          <a href={saint.pdfUrlEn} target="_blank" rel="noopener noreferrer" className="text-xs text-green-600 hover:underline">
+                            EN PDF
+                          </a>
+                        )}
+                        {saint.pdfUrlUr && (
+                          <a href={saint.pdfUrlUr} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline">
+                            UR PDF
+                          </a>
+                        )}
+                        {saint.pdfUrlSd && (
+                          <a href={saint.pdfUrlSd} target="_blank" rel="noopener noreferrer" className="text-xs text-purple-600 hover:underline">
+                            SD PDF
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => handleDelete(saint.id)} className="text-red-600 hover:text-red-700">
+                  <Button variant="outline" size="sm" onClick={() => handleDelete(saint.saintId || saint.id)} className="text-red-600 hover:text-red-700">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
