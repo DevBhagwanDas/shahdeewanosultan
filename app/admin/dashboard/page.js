@@ -14,6 +14,7 @@ import {
   Newspaper,
   TrendingUp,
   Sliders,
+  Feather,
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -26,6 +27,7 @@ export default function AdminDashboard() {
     gallery: 0,
     news: 0,
     slider: 0,
+    poetry: 0,
   });
 
   useEffect(() => {
@@ -51,9 +53,10 @@ export default function AdminDashboard() {
     { name: 'Books', value: stats.books, icon: Book, color: 'bg-blue-500', href: '/admin/books' },
     { name: 'Audio Files', value: stats.audio, icon: Music, color: 'bg-purple-500', href: '/admin/audio' },
     { name: 'Videos', value: stats.videos, icon: Video, color: 'bg-red-500', href: '/admin/videos' },
+    { name: 'Poetry', value: stats.poetry, icon: Feather, color: 'bg-indigo-500', href: '/admin/poetry' },
     { name: 'Events', value: stats.events, icon: Calendar, color: 'bg-yellow-500', href: '/admin/events' },
     { name: 'Gallery Images', value: stats.gallery, icon: ImageIcon, color: 'bg-pink-500', href: '/admin/gallery' },
-    { name: 'News Articles', value: stats.news, icon: Newspaper, color: 'bg-indigo-500', href: '/admin/news' },
+    { name: 'News Articles', value: stats.news, icon: Newspaper, color: 'bg-teal-500', href: '/admin/news' },
   ];
 
   return (
