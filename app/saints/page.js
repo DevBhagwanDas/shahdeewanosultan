@@ -1,49 +1,68 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Download, ArrowLeft } from 'lucide-react';
+import { Download, ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
-const saintsData = {
+// Default saints data as fallback (same structure as original)
+const defaultSaintsData = {
   en: [
     {
       id: 'saint1',
       name: 'Hazrat Syed Sakhi Shah Deewano',
       title: 'The Spiritual Guide',
       content: 'Hazrat Syed Sakhi Shah Deewano was a renowned Sufi saint known for his profound spiritual wisdom and compassionate teachings. His life exemplified the principles of love, devotion, and service to humanity. Thousands of devotees were drawn to his spiritual gatherings where he would share divine knowledge and guide seekers on the path of righteousness. His teachings emphasized the importance of purifying the heart and developing a deep connection with the Divine through love and devotion.',
+      pdfUrlEn: '',
+      pdfUrlUr: '',
+      pdfUrlSd: '',
     },
     {
       id: 'saint2',
       name: 'Hazrat Syed Sakhi Ismail Shah',
       title: 'The Light of Wisdom',
       content: 'Hazrat Syed Sakhi Ismail Shah was a distinguished spiritual master whose teachings illuminated the hearts of countless seekers. His profound knowledge of Islamic spirituality and his ability to guide disciples on the path of self-purification made him a revered figure. He emphasized the importance of inner transformation and the pursuit of divine knowledge as means to attain spiritual elevation.',
+      pdfUrlEn: '',
+      pdfUrlUr: '',
+      pdfUrlSd: '',
     },
     {
       id: 'saint3',
       name: 'Faqir Abdul Qayoom Memon Aaziz',
       title: 'The Devoted Servant',
       content: 'Faqir Abdul Qayoom Memon Aaziz was a humble servant of God whose life was dedicated to spiritual practices and service to humanity. His simplicity and devotion inspired many to follow the path of righteousness. He was known for his powerful duas and his ability to guide people through spiritual difficulties. His legacy continues through the countless lives he touched with his wisdom and compassion.',
+      pdfUrlEn: '',
+      pdfUrlUr: '',
+      pdfUrlSd: '',
     },
     {
       id: 'saint4',
       name: 'Faqir Dilshad Ali Mastano Dilber',
       title: 'The Heart Captivator',
       content: 'Faqir Dilshad Ali Mastano Dilber was a spiritual master whose divine love and ecstatic states captivated the hearts of devotees. His spiritual gatherings were filled with divine presence and his teachings focused on the transformative power of love for the Divine. He lived a life of complete surrender to Gods will and guided seekers to experience the joy of spiritual union.',
+      pdfUrlEn: '',
+      pdfUrlUr: '',
+      pdfUrlSd: '',
     },
     {
       id: 'saint5',
       name: 'Sahib Zada Faqir Ali Raza Momin Ali',
       title: 'The Faithful Guide',
       content: 'Sahib Zada Faqir Ali Raza Momin Ali was a spiritual guide who carried forward the blessed legacy of his ancestors. His deep understanding of spiritual sciences and his practical approach to guiding disciples made him a beloved figure. He emphasized the importance of maintaining faith, performing regular spiritual practices, and serving humanity as means to attain divine pleasure.',
+      pdfUrlEn: '',
+      pdfUrlUr: '',
+      pdfUrlSd: '',
     },
     {
       id: 'saint6',
       name: 'Sindh Rani',
       title: 'The Blessed Lady',
       content: 'Sindh Rani was a blessed spiritual personality whose devotion and piety made her an inspiration for women seekers. Her life demonstrated that spiritual excellence knows no gender boundaries. She was known for her powerful spiritual states and her ability to guide women on the path of spiritual development. Her legacy continues to inspire female devotees to pursue spiritual growth.',
+      pdfUrlEn: '',
+      pdfUrlUr: '',
+      pdfUrlSd: '',
     },
   ],
   ur: [
@@ -127,12 +146,100 @@ const saintsData = {
 export default function SaintsPage() {
   const [language, setLanguage] = useState('en');
   const [isRTL, setIsRTL] = useState(false);
+  const [saintsData, setSaintsData] = useState(defaultSaintsData);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch saints data from database for all languages
+  useEffect(() => {
+    const fetchAllSaints = async () => {
+      setLoading(true);
+      try {
+        // Fetch saints for all three languages
+        const [enRes, urRes, sdRes] = await Promise.all([
+          fetch('/api/saints?language=en'),
+          fetch('/api/saints?language=ur'),
+          fetch('/api/saints?language=sd'),
+        ]);
+        
+        const [enData, urData, sdData] = await Promise.all([
+          enRes.json(),
+          urRes.json(),
+          sdRes.json(),
+        ]);
+
+        const newSaintsData = { ...defaultSaintsData };
+
+        // Process English saints
+        if (enData.saints && enData.saints.length > 0) {
+          newSaintsData.en = enData.saints.map((saint, index) => ({
+            id: saint.saintId || saint.id || `saint${index + 1}`,
+            name: saint.name,
+            title: saint.title,
+            content: saint.content || saint.biography || '',
+            pdfUrlEn: saint.pdfUrl || '',
+            pdfUrlUr: saint.pdfUrlUr || '',
+            pdfUrlSd: saint.pdfUrlSd || '',
+            imageUrl: saint.imageUrl || '',
+          }));
+        }
+
+        // Process Urdu saints
+        if (urData.saints && urData.saints.length > 0) {
+          newSaintsData.ur = urData.saints.map((saint, index) => ({
+            id: saint.saintId || saint.id || `saint${index + 1}`,
+            name: saint.name,
+            title: saint.title,
+            content: saint.content || saint.biography || '',
+            pdfUrlEn: saint.pdfUrlEn || '',
+            pdfUrlUr: saint.pdfUrl || '',
+            pdfUrlSd: saint.pdfUrlSd || '',
+            imageUrl: saint.imageUrl || '',
+          }));
+        }
+
+        // Process Sindhi saints
+        if (sdData.saints && sdData.saints.length > 0) {
+          newSaintsData.sd = sdData.saints.map((saint, index) => ({
+            id: saint.saintId || saint.id || `saint${index + 1}`,
+            name: saint.name,
+            title: saint.title,
+            content: saint.content || saint.biography || '',
+            pdfUrlEn: saint.pdfUrlEn || '',
+            pdfUrlUr: saint.pdfUrlUr || '',
+            pdfUrlSd: saint.pdfUrl || '',
+            imageUrl: saint.imageUrl || '',
+          }));
+        }
+
+        setSaintsData(newSaintsData);
+      } catch (error) {
+        console.error('Failed to fetch saints:', error);
+        // Keep default data on error
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchAllSaints();
+  }, []);
+
   const saints = saintsData[language];
 
   const handleLanguageChange = (lang) => {
     setLanguage(lang);
     setIsRTL(lang === 'ur' || lang === 'sd');
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="mx-auto h-12 w-12 animate-spin text-emerald-600" />
+          <p className="mt-4 text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 ${isRTL ? 'rtl' : 'ltr'}`} dir={isRTL ? 'rtl' : 'ltr'}>
@@ -195,7 +302,7 @@ export default function SaintsPage() {
 
       {/* Tabs Section */}
       <div className="container mx-auto px-4 py-16">
-        <Tabs defaultValue="saint1" className="w-full">
+        <Tabs defaultValue={saints[0]?.id || 'saint1'} className="w-full">
           <TabsList className="grid w-full grid-cols-2 md:grid-cols-3 lg:grid-cols-6 mb-8">
             {saints.map((saint, index) => (
               <TabsTrigger key={saint.id} value={saint.id} className="text-sm">
@@ -216,11 +323,11 @@ export default function SaintsPage() {
 
                   <div className="grid md:grid-cols-3 gap-6 mb-8">
                     <div className="md:col-span-2">
-                      <p className="text-lg text-gray-700 leading-relaxed">{saint.content}</p>
+                      <p className="text-lg text-gray-700 leading-relaxed whitespace-pre-line">{saint.content}</p>
                     </div>
                     <div>
                       <img
-                        src="https://images.unsplash.com/photo-1542414110-ae27fdb87ee1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHw0fHxpc2xhbWljJTIwYXJjaGl0ZWN0dXJlfGVufDB8fHx8MTc2MDAwOTQ5Mnww&ixlib=rb-4.1.0&q=85"
+                        src={saint.imageUrl || "https://images.unsplash.com/photo-1542414110-ae27fdb87ee1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHw0fHxpc2xhbWljJTIwYXJjaGl0ZWN0dXJlfGVufDB8fHx8MTc2MDAwOTQ5Mnww&ixlib=rb-4.1.0&q=85"}
                         alt={saint.name}
                         className="rounded-lg shadow-xl"
                       />
@@ -233,10 +340,19 @@ export default function SaintsPage() {
                         <h3 className="font-bold mb-2 text-emerald-800">
                           {language === 'en' ? 'English Version' : language === 'ur' ? 'انگریزی ورژن' : 'انگريزي ورزن'}
                         </h3>
-                        <Button className="bg-emerald-600 hover:bg-emerald-700">
-                          <Download className="mr-2 h-4 w-4" />
-                          {language === 'en' ? 'Download PDF' : language === 'ur' ? 'پی ڈی ایف ڈاؤن لوڈ' : 'پي ڊي ايف ڊائون لوڊ'}
-                        </Button>
+                        {saint.pdfUrlEn ? (
+                          <a href={saint.pdfUrlEn} target="_blank" rel="noopener noreferrer">
+                            <Button className="bg-emerald-600 hover:bg-emerald-700">
+                              <Download className="mr-2 h-4 w-4" />
+                              {language === 'en' ? 'Download PDF' : language === 'ur' ? 'پی ڈی ایف ڈاؤن لوڈ' : 'پي ڊي ايف ڊائون لوڊ'}
+                            </Button>
+                          </a>
+                        ) : (
+                          <Button className="bg-gray-400 cursor-not-allowed" disabled>
+                            <Download className="mr-2 h-4 w-4" />
+                            {language === 'en' ? 'Coming Soon' : language === 'ur' ? 'جلد آرہا ہے' : 'جلد اچي رهيو آهي'}
+                          </Button>
+                        )}
                       </CardContent>
                     </Card>
                     <Card className="bg-blue-50 border-blue-200">
@@ -244,10 +360,19 @@ export default function SaintsPage() {
                         <h3 className="font-bold mb-2 text-blue-800">
                           {language === 'en' ? 'Urdu Version' : language === 'ur' ? 'اردو ورژن' : 'اردو ورزن'}
                         </h3>
-                        <Button className="bg-blue-600 hover:bg-blue-700">
-                          <Download className="mr-2 h-4 w-4" />
-                          {language === 'en' ? 'Download PDF' : language === 'ur' ? 'پی ڈی ایف ڈاؤن لوڈ' : 'پي ڊي ايف ڊائون لوڊ'}
-                        </Button>
+                        {saint.pdfUrlUr ? (
+                          <a href={saint.pdfUrlUr} target="_blank" rel="noopener noreferrer">
+                            <Button className="bg-blue-600 hover:bg-blue-700">
+                              <Download className="mr-2 h-4 w-4" />
+                              {language === 'en' ? 'Download PDF' : language === 'ur' ? 'پی ڈی ایف ڈاؤن لوڈ' : 'پي ڊي ايف ڊائون لوڊ'}
+                            </Button>
+                          </a>
+                        ) : (
+                          <Button className="bg-gray-400 cursor-not-allowed" disabled>
+                            <Download className="mr-2 h-4 w-4" />
+                            {language === 'en' ? 'Coming Soon' : language === 'ur' ? 'جلد آرہا ہے' : 'جلد اچي رهيو آهي'}
+                          </Button>
+                        )}
                       </CardContent>
                     </Card>
                     <Card className="bg-purple-50 border-purple-200">
@@ -255,10 +380,19 @@ export default function SaintsPage() {
                         <h3 className="font-bold mb-2 text-purple-800">
                           {language === 'en' ? 'Sindhi Version' : language === 'ur' ? 'سندھی ورژن' : 'سنڌي ورزن'}
                         </h3>
-                        <Button className="bg-purple-600 hover:bg-purple-700">
-                          <Download className="mr-2 h-4 w-4" />
-                          {language === 'en' ? 'Download PDF' : language === 'ur' ? 'پی ڈی ایف ڈاؤن لوڈ' : 'پي ڊي ايف ڊائون لوڊ'}
-                        </Button>
+                        {saint.pdfUrlSd ? (
+                          <a href={saint.pdfUrlSd} target="_blank" rel="noopener noreferrer">
+                            <Button className="bg-purple-600 hover:bg-purple-700">
+                              <Download className="mr-2 h-4 w-4" />
+                              {language === 'en' ? 'Download PDF' : language === 'ur' ? 'پی ڈی ایف ڈاؤن لوڈ' : 'پي ڊي ايف ڊائون لوڊ'}
+                            </Button>
+                          </a>
+                        ) : (
+                          <Button className="bg-gray-400 cursor-not-allowed" disabled>
+                            <Download className="mr-2 h-4 w-4" />
+                            {language === 'en' ? 'Coming Soon' : language === 'ur' ? 'جلد آرہا ہے' : 'جلد اچي رهيو آهي'}
+                          </Button>
+                        )}
                       </CardContent>
                     </Card>
                   </div>
